@@ -1,7 +1,9 @@
-import type { SourceConfig } from "./types";
+import type { CategoryId, SourceConfig } from "./types";
+
+export const DEFAULT_TOPICS: CategoryId[] = ["tech", "finance", "world", "india"];
 
 export const SOURCES: SourceConfig[] = [
-  // ── Tech, AI & Systems Engineering ─────────────────────────────
+  // ── Tech & AI ───────────────────────────────────────────────────
   {
     id: "hn",
     name: "Hacker News",
@@ -92,7 +94,62 @@ export const SOURCES: SourceConfig[] = [
     cadence: "Daily",
   },
 
-  // ── Quant Finance, Markets & Startups ──────────────────────────
+  // ── Systems & Engineering ──────────────────────────────────────
+  {
+    id: "lobsters",
+    name: "Lobsters",
+    shortName: "Lobsters",
+    category: "systems",
+    ritualPhase: "deep",
+    url: "https://lobste.rs/rss",
+    siteUrl: "https://lobste.rs",
+    colorLight: "#9f1239",
+    bgLight: "#ffe4e6",
+    colorDark: "#fda4af",
+    bgDark: "#3a1622",
+    description: "Computing-focused link aggregator for systems, Rust, C, and infra.",
+    weight: 1.2,
+    kind: "rss",
+    cadence: "Live",
+  },
+  {
+    id: "infoq",
+    name: "InfoQ",
+    shortName: "InfoQ",
+    category: "systems",
+    ritualPhase: "deep",
+    url: "https://news.google.com/rss/search?q=site:infoq.com&hl=en-US&gl=US&ceid=US:en",
+    siteUrl: "https://www.infoq.com",
+    colorLight: "#1e40af",
+    bgLight: "#dbeafe",
+    colorDark: "#93c5fd",
+    bgDark: "#14244a",
+    description: "Software architecture, distributed systems, and engineering leadership.",
+    weight: 1.08,
+    kind: "rss",
+    cadence: "Daily",
+  },
+
+  // ── Science & Math ─────────────────────────────────────────────
+  {
+    id: "quanta",
+    name: "Quanta Magazine",
+    shortName: "Quanta",
+    category: "science",
+    ritualPhase: "deep",
+    url: "https://www.quantamagazine.org/feed/",
+    siteUrl: "https://www.quantamagazine.org",
+    colorLight: "#c2410c",
+    bgLight: "#ffedd5",
+    colorDark: "#fdba74",
+    bgDark: "#361e12",
+    description: "Deep reporting on mathematics, theoretical CS, physics, and biology.",
+    weight: 1.24,
+    kind: "rss",
+    cadence: "Editorial",
+  },
+
+  // ── Quant Finance & Markets ────────────────────────────────────
   {
     id: "money-stuff",
     name: "Money Stuff · Matt Levine",
@@ -164,7 +221,62 @@ export const SOURCES: SourceConfig[] = [
     cadence: "Live",
   },
 
-  // ── General World & Indian News ────────────────────────────────
+  // ── Startups & VC ──────────────────────────────────────────────
+  {
+    id: "techcrunch",
+    name: "TechCrunch",
+    shortName: "TechCrunch",
+    category: "startups",
+    ritualPhase: "inbox",
+    url: "https://techcrunch.com/feed/",
+    siteUrl: "https://techcrunch.com",
+    colorLight: "#15803d",
+    bgLight: "#dcfce7",
+    colorDark: "#4ade80",
+    bgDark: "#12311f",
+    description: "Funding rounds, startup launches, and venture news.",
+    weight: 1.12,
+    kind: "rss",
+    cadence: "Live",
+  },
+  {
+    id: "inc42",
+    name: "Inc42",
+    shortName: "Inc42",
+    category: "startups",
+    ritualPhase: "inbox",
+    url: "https://news.google.com/rss/search?q=site:inc42.com&hl=en-IN&gl=IN&ceid=IN:en",
+    siteUrl: "https://inc42.com",
+    colorLight: "#9333ea",
+    bgLight: "#f3e8ff",
+    colorDark: "#c084fc",
+    bgDark: "#2d1a40",
+    description: "Indian startup ecosystem, IPOs, fintech, and SaaS coverage.",
+    weight: 1.1,
+    kind: "rss",
+    cadence: "Daily",
+  },
+
+  // ── Crypto & Web3 ──────────────────────────────────────────────
+  {
+    id: "coindesk",
+    name: "CoinDesk",
+    shortName: "CoinDesk",
+    category: "crypto",
+    ritualPhase: "grounding",
+    url: "https://news.google.com/rss/search?q=site:coindesk.com&hl=en-US&gl=US&ceid=US:en",
+    siteUrl: "https://www.coindesk.com",
+    colorLight: "#b45309",
+    bgLight: "#fef3c7",
+    colorDark: "#fcd34d",
+    bgDark: "#33260f",
+    description: "Digital assets, regulation, stablecoins, and protocol news.",
+    weight: 1.05,
+    kind: "rss",
+    cadence: "Live",
+  },
+
+  // ── World News ─────────────────────────────────────────────────
   {
     id: "reuters",
     name: "Reuters",
@@ -199,11 +311,13 @@ export const SOURCES: SourceConfig[] = [
     kind: "rss",
     cadence: "Wire",
   },
+
+  // ── India & Policy ─────────────────────────────────────────────
   {
     id: "indian-express",
     name: "The Indian Express · Explained",
     shortName: "IE Explained",
-    category: "world",
+    category: "india",
     ritualPhase: "grounding",
     url: "https://indianexpress.com/section/explained/feed/",
     siteUrl: "https://indianexpress.com/section/explained/",
@@ -220,7 +334,7 @@ export const SOURCES: SourceConfig[] = [
     id: "the-hindu",
     name: "The Hindu · National",
     shortName: "The Hindu",
-    category: "world",
+    category: "india",
     ritualPhase: "grounding",
     url: "https://www.thehindu.com/news/national/feeder/default.rss",
     siteUrl: "https://www.thehindu.com/news/national/",
@@ -232,6 +346,44 @@ export const SOURCES: SourceConfig[] = [
     weight: 1.1,
     kind: "rss",
     cadence: "Live",
+  },
+
+  // ── Climate & Energy ───────────────────────────────────────────
+  {
+    id: "carbonbrief",
+    name: "Carbon Brief",
+    shortName: "Carbon Brief",
+    category: "climate",
+    ritualPhase: "grounding",
+    url: "https://news.google.com/rss/search?q=site:carbonbrief.org&hl=en-US&gl=US&ceid=US:en",
+    siteUrl: "https://www.carbonbrief.org",
+    colorLight: "#0f766e",
+    bgLight: "#ccfbf1",
+    colorDark: "#2dd4bf",
+    bgDark: "#102e2c",
+    description: "Data-driven climate science, energy policy, and grid news.",
+    weight: 1.08,
+    kind: "rss",
+    cadence: "Editorial",
+  },
+
+  // ── Design & Product ───────────────────────────────────────────
+  {
+    id: "smashing",
+    name: "Smashing Magazine",
+    shortName: "Smashing",
+    category: "design",
+    ritualPhase: "deep",
+    url: "https://news.google.com/rss/search?q=site:smashingmagazine.com&hl=en-US&gl=US&ceid=US:en",
+    siteUrl: "https://www.smashingmagazine.com",
+    colorLight: "#be185d",
+    bgLight: "#fce7f3",
+    colorDark: "#f472b6",
+    bgDark: "#381529",
+    description: "UX, CSS, frontend craft, and product design deep dives.",
+    weight: 1.06,
+    kind: "rss",
+    cadence: "Editorial",
   },
 ];
 
@@ -252,32 +404,38 @@ export function getOutletBadgeStyle(sourceId: string, darkMode: boolean): {
     : { color: src.colorLight, backgroundColor: src.bgLight };
 }
 
-export const CATEGORY_META = {
-  tech: {
-    id: "tech" as const,
-    label: "Tech & AI",
-    fullLabel: "Tech, AI & Systems",
-    color: "var(--signal-tech)",
-    bg: "var(--signal-tech-bg)",
-    blurb: "Systems, open source, AI research & builder discussions",
-  },
-  finance: {
-    id: "finance" as const,
-    label: "Quant & Markets",
-    fullLabel: "Quant, Markets & Startups",
-    color: "var(--signal-finance)",
-    bg: "var(--signal-finance-bg)",
-    blurb: "Financial plumbing, Indian business & market structure",
-  },
-  world: {
-    id: "world" as const,
-    label: "World & India",
-    fullLabel: "World & India",
-    color: "var(--signal-world)",
-    bg: "var(--signal-world-bg)",
-    blurb: "Global wire reporting & deep Indian policy explainers",
-  },
-};
+export interface CategoryMeta {
+  id: CategoryId;
+  label: string;
+  fullLabel: string;
+  shortHint: string;
+}
+
+export const CATEGORY_LIST: CategoryMeta[] = [
+  { id: "tech", label: "Tech & AI", fullLabel: "Tech & AI", shortHint: "HN, TLDR, The Batch" },
+  { id: "systems", label: "Systems", fullLabel: "Systems & Dev", shortHint: "Lobsters, InfoQ" },
+  { id: "science", label: "Science", fullLabel: "Science & Math", shortHint: "Quanta Magazine" },
+  { id: "finance", label: "Markets", fullLabel: "Quant & Markets", shortHint: "Money Stuff, Finshots, Mint" },
+  { id: "startups", label: "Startups", fullLabel: "Startups & VC", shortHint: "TechCrunch, Inc42" },
+  { id: "crypto", label: "Crypto", fullLabel: "Crypto & Web3", shortHint: "CoinDesk" },
+  { id: "world", label: "World", fullLabel: "World News", shortHint: "Reuters, AP News" },
+  { id: "india", label: "India", fullLabel: "India & Policy", shortHint: "IE Explained, The Hindu" },
+  { id: "climate", label: "Climate", fullLabel: "Climate & Energy", shortHint: "Carbon Brief" },
+  { id: "design", label: "Design", fullLabel: "Design & UX", shortHint: "Smashing Magazine" },
+];
+
+export const CATEGORY_META: Record<CategoryId, CategoryMeta> = Object.fromEntries(
+  CATEGORY_LIST.map((c) => [c.id, c])
+) as Record<CategoryId, CategoryMeta>;
+
+export const VALID_CATEGORY_IDS = new Set<CategoryId>(CATEGORY_LIST.map((c) => c.id));
+
+export const TOPIC_PRESETS: { id: string; label: string; topics: CategoryId[] }[] = [
+  { id: "classic", label: "Tech, Markets & India", topics: ["tech", "finance", "world", "india"] },
+  { id: "builder", label: "Builder & AI", topics: ["tech", "systems", "science", "startups"] },
+  { id: "finance", label: "Markets & Crypto", topics: ["finance", "startups", "crypto", "world"] },
+  { id: "all", label: "Everything", topics: CATEGORY_LIST.map((c) => c.id) },
+];
 
 export const RITUAL_PHASES = [
   {
@@ -285,20 +443,20 @@ export const RITUAL_PHASES = [
     step: "01",
     label: "Quick Reads",
     minutes: 3,
-    description: "Fast daily digests: TLDR, TLDR AI & Finshots",
+    description: "Fast daily digests",
   },
   {
     id: "deep" as const,
     step: "02",
     label: "Deep Dives",
     minutes: 5,
-    description: "Technical depth: Hacker News, The Batch & AlphaSignal",
+    description: "Engineering, AI & research",
   },
   {
     id: "grounding" as const,
     step: "03",
     label: "Markets & World",
     minutes: 2,
-    description: "Context: Money Stuff, Mint, BS Markets, Reuters, AP, IE Explained & The Hindu",
+    description: "Macro, policy & wire news",
   },
 ];

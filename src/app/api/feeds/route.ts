@@ -1,14 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queryFeeds } from "@/lib/rss";
+import { DEFAULT_TOPICS, VALID_CATEGORY_IDS } from "@/lib/sources";
 import type { CategoryId, RitualPhaseId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+
+  const rawTopics = searchParams.get("topics") ?? "";
+  const parsedTopics = rawTopics
+    .split(",")
+    .map((t) => t.trim() as CategoryId)
+    .filter((t) => VALID_CATEGORY_IDS.has(t));
+  const topics: CategoryId[] = parsedTopics.length > 0 ? parsedTopics : DEFAULT_TOPICS;
+
   const rawCat = searchParams.get("category") ?? "all";
   const category: CategoryId | "all" =
-    rawCat === "tech" || rawCat === "finance" || rawCat === "world" ? rawCat : "all";
+    rawCat !== "all" && VALID_CATEGORY_IDS.has(rawCat as CategoryId)
+      ? (rawCat as CategoryId)
+      : "all";
 
   const rawPhase = searchParams.get("phase") ?? "all";
   const phase: RitualPhaseId | "all" =
@@ -28,6 +39,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const data = await queryFeeds({
+      topics,
       category,
       phase,
       sourceId,

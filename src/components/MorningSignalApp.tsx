@@ -13,7 +13,15 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { CATEGORY_META, getOutletBadgeStyle, RITUAL_PHASES, SOURCES } from "@/lib/sources";
+import {
+  CATEGORY_LIST,
+  CATEGORY_META,
+  DEFAULT_TOPICS,
+  getOutletBadgeStyle,
+  RITUAL_PHASES,
+  SOURCES,
+  VALID_CATEGORY_IDS,
+} from "@/lib/sources";
 import type {
   CategoryId,
   FeedsResponse,
@@ -25,12 +33,14 @@ import type {
 } from "@/lib/types";
 import { ExportModal } from "./ExportModal";
 import { Masthead } from "./Masthead";
+import { PreferencesModal } from "./PreferencesModal";
 import { ReaderDrawer } from "./ReaderDrawer";
 import { StoryCard } from "./StoryCard";
 
 const STORAGE_SAVED = "morning-signal-saved-v1";
 const STORAGE_READ = "morning-signal-read-v1";
 const STORAGE_MUTED = "morning-signal-muted-v1";
+const STORAGE_PREFS = "morning-signal-prefs-v1";
 const PAGE_SIZE = 18;
 
 function getEditionDate(): string {
@@ -44,14 +54,14 @@ function getEditionDate(): string {
 export function MorningSignalApp() {
   const [stories, setStories] = useState<Story[]>([]);
   const [sourceHealth, setSourceHealth] = useState<SourceHealth[]>([]);
-  const [categoryCounts, setCategoryCounts] = useState<Record<CategoryId | "all", number>>({
-    all: 0,
-    tech: 0,
-    finance: 0,
-    world: 0,
-  });
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({ all: 0 });
   const [hasMore, setHasMore] = useState(false);
   const [totalAvailable, setTotalAvailable] = useState(0);
+
+  const [selectedTopics, setSelectedTopics] = useState<CategoryId[]>(DEFAULT_TOPICS);
+  const [prefsReady, setPrefsReady] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [isOnboarding, setIsOnboarding] = useState(false);
 
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [activePhase, setActivePhase] = useState<RitualPhaseId | "all">("all");
@@ -92,8 +102,24 @@ export function MorningSignalApp() {
       if (readRaw) setReadIds(JSON.parse(readRaw));
       const mutedRaw = localStorage.getItem(STORAGE_MUTED);
       if (mutedRaw) setMutedSources(JSON.parse(mutedRaw));
+      const prefsRaw = localStorage.getItem(STORAGE_PREFS);
+      if (prefsRaw) {
+        const parsed = JSON.parse(prefsRaw) as CategoryId[];
+        const valid = Array.isArray(parsed) ? parsed.filter((t) => VALID_CATEGORY_IDS.has(t)) : [];
+        if (valid.length > 0) {
+          setSelectedTopics(valid);
+        } else {
+          setIsOnboarding(true);
+          setPrefsOpen(true);
+        }
+      } else {
+        setIsOnboarding(true);
+        setPrefsOpen(true);
+      }
     } catch {
       // Ignore storage errors
+    } finally {
+      setPrefsReady(true);
     }
   }, []);
 
@@ -141,6 +167,7 @@ export function MorningSignalApp() {
 
       try {
         const params = new URLSearchParams();
+        params.set("topics", selectedTopics.join(","));
         params.set("category", activeTab);
         params.set("phase", activePhase);
         params.set("offset", String(offset));
@@ -175,15 +202,15 @@ export function MorningSignalApp() {
         setLoadingMore(false);
       }
     },
-    [activeTab, activePhase, activeSource, debouncedQuery, mutedSources]
+    [selectedTopics, activeTab, activePhase, activeSource, debouncedQuery, mutedSources]
   );
 
-  // Trigger fetch on filter changes
+  // Trigger fetch on filter changes (wait for prefs hydration so we don't double-fetch)
   useEffect(() => {
-    if (activeTab !== "saved") {
+    if (prefsReady && activeTab !== "saved") {
       fetchFeeds({ offset: 0, append: false, refresh: false });
     }
-  }, [activeTab, activePhase, activeSource, debouncedQuery, mutedSources, fetchFeeds]);
+  }, [prefsReady, selectedTopics, activeTab, activePhase, activeSource, debouncedQuery, mutedSources, fetchFeeds]);
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
   const savedSet = useMemo(() => new Set(savedStories.map((s) => s.id)), [savedStories]);
@@ -325,15 +352,34 @@ export function MorningSignalApp() {
     toggleSave,
   ]);
 
+  const savePreferences = useCallback(
+    (topics: CategoryId[]) => {
+      const next = topics.length > 0 ? topics : DEFAULT_TOPICS;
+      setSelectedTopics(next);
+      setIsOnboarding(false);
+      setPrefsOpen(false);
+      // Reset active tab/source if they are no longer inside the chosen topics
+      if (activeTab !== "all" && activeTab !== "saved" && !next.includes(activeTab)) {
+        setActiveTab("all");
+      }
+      setActiveSource("");
+      try {
+        localStorage.setItem(STORAGE_PREFS, JSON.stringify(next));
+      } catch {}
+    },
+    [activeTab]
+  );
+
   const healthyCount = sourceHealth.filter((h) => h.ok).length;
   const activeSourceOptions = useMemo(
     () =>
       SOURCES.filter(
         (s) =>
+          selectedTopics.includes(s.category) &&
           !mutedSources.includes(s.id) &&
           (activeTab === "all" || activeTab === "saved" || s.category === activeTab)
       ),
-    [activeTab, mutedSources]
+    [selectedTopics, activeTab, mutedSources]
   );
 
   // Split for Broadsheet Edition layout
@@ -350,10 +396,12 @@ export function MorningSignalApp() {
   const remainingStories = showBroadsheetLayout ? displayedStories.slice(7) : displayedStories;
 
   const tabs: { id: FilterTab; label: string; count: number }[] = [
-    { id: "all", label: "All", count: categoryCounts.all },
-    { id: "tech", label: "Tech & AI", count: categoryCounts.tech },
-    { id: "finance", label: "Markets", count: categoryCounts.finance },
-    { id: "world", label: "World & India", count: categoryCounts.world },
+    { id: "all", label: "All", count: categoryCounts.all ?? 0 },
+    ...CATEGORY_LIST.filter((c) => selectedTopics.includes(c.id)).map((c) => ({
+      id: c.id as FilterTab,
+      label: c.label,
+      count: categoryCounts[c.id] ?? 0,
+    })),
     { id: "saved", label: "Saved", count: savedStories.length },
   ];
 
@@ -419,6 +467,14 @@ export function MorningSignalApp() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setPrefsOpen(true)}
+              title="Customize topics"
+              className="shrink-0 py-3 text-xs font-mono text-[var(--ink-tertiary)] transition-colors hover:text-[var(--ink)]"
+            >
+              + Topics
+            </button>
           </div>
 
           {/* Right compact tools: Search + Filter toggle + View toggle */}
@@ -557,7 +613,7 @@ export function MorningSignalApp() {
                 })}
               </div>
 
-              {/* Outlet filter chips */}
+              {/* Outlet filter chips + Manage topics link */}
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 <span className="shrink-0 font-mono text-[11px] text-[var(--ink-tertiary)] mr-1">
                   Source:
@@ -596,6 +652,13 @@ export function MorningSignalApp() {
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => setPrefsOpen(true)}
+                  className="ml-auto shrink-0 rounded-sm border border-dashed border-[var(--rule)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)]"
+                >
+                  + Topics
+                </button>
               </div>
             </div>
           </div>
@@ -829,6 +892,7 @@ export function MorningSignalApp() {
         open={controlsOpen}
         darkMode={darkMode}
         onClose={() => setControlsOpen(false)}
+        selectedTopics={selectedTopics}
         sourceHealth={sourceHealth}
         mutedSources={mutedSources}
         onToggleMute={toggleMuteSource}
@@ -839,6 +903,15 @@ export function MorningSignalApp() {
           } catch {}
         }}
         stories={stories}
+      />
+
+      {/* One-time Onboarding & Persistent Topic Preferences Modal */}
+      <PreferencesModal
+        open={prefsOpen}
+        isOnboarding={isOnboarding}
+        selectedTopics={selectedTopics}
+        onSave={savePreferences}
+        onClose={() => setPrefsOpen(false)}
       />
     </div>
   );

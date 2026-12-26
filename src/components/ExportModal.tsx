@@ -4,12 +4,13 @@ import { useState } from "react";
 import { Check, Copy, Download, ExternalLink, Radio, X } from "lucide-react";
 import { getOutletBadgeStyle, CATEGORY_META, SOURCES } from "@/lib/sources";
 import { generateMarkdownDigest } from "@/lib/export";
-import type { SourceHealth, Story } from "@/lib/types";
+import type { CategoryId, SourceHealth, Story } from "@/lib/types";
 
 interface ExportModalProps {
   open: boolean;
   darkMode?: boolean;
   onClose: () => void;
+  selectedTopics: CategoryId[];
   sourceHealth: SourceHealth[];
   mutedSources: string[];
   onToggleMute: (sourceId: string) => void;
@@ -21,6 +22,7 @@ export function ExportModal({
   open,
   darkMode = false,
   onClose,
+  selectedTopics,
   sourceHealth,
   mutedSources,
   onToggleMute,
@@ -31,6 +33,8 @@ export function ExportModal({
 
   if (!open) return null;
 
+  const activeTopicSet = new Set(selectedTopics);
+  const visibleSources = SOURCES.filter((s) => activeTopicSet.has(s.category));
   const healthMap = Object.fromEntries(sourceHealth.map((h) => [h.id, h]));
 
   const handleCopyMarkdown = async () => {
@@ -146,7 +150,7 @@ export function ExportModal({
           <div>
             <div className="mb-2.5 flex items-center justify-between">
               <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-tertiary)]">
-                Active Sources ({SOURCES.length - mutedSources.length}/{SOURCES.length})
+                Active Sources ({visibleSources.filter((s) => !mutedSources.includes(s.id)).length}/{visibleSources.length})
               </h3>
               {mutedSources.length > 0 && (
                 <button
@@ -160,7 +164,7 @@ export function ExportModal({
             </div>
 
             <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
-              {SOURCES.map((source) => {
+              {visibleSources.map((source) => {
                 const health = healthMap[source.id];
                 const isMuted = mutedSources.includes(source.id);
                 const meta = CATEGORY_META[source.category];

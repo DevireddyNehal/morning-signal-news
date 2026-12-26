@@ -1,4 +1,14 @@
-export type CategoryId = "tech" | "finance" | "world";
+export type CategoryId =
+  | "tech"
+  | "systems"
+  | "science"
+  | "finance"
+  | "startups"
+  | "crypto"
+  | "world"
+  | "india"
+  | "climate"
+  | "design";
 
 export type RitualPhaseId = "inbox" | "deep" | "grounding";
 
@@ -14,22 +24,14 @@ export interface SourceConfig {
   ritualPhase: RitualPhaseId;
   url: string;
   siteUrl: string;
-  /** Light-mode distinctive outlet text color */
   colorLight: string;
-  /** Light-mode distinctive outlet subtle pill background */
   bgLight: string;
-  /** Dark-mode distinctive outlet text color */
   colorDark: string;
-  /** Dark-mode distinctive outlet subtle pill background */
   bgDark: string;
   description: string;
-  /** Weight used for ranking in the morning briefing (higher = stronger signal). */
   weight: number;
-  /** Direct XML RSS URL for OPML export (if different from fetch url). */
   opmlUrl?: string;
-  /** Optional parser hint. */
   kind: "rss" | "hn";
-  /** Display badge for read-time / cadence. */
   cadence: string;
 }
 
@@ -43,15 +45,13 @@ export interface Story {
   title: string;
   url: string;
   summary: string;
-  publishedAt: string; // ISO string
+  publishedAt: string;
   readTimeMin: number;
   signalScore: number;
-  /** Optional Hacker News extras */
   points?: number;
   commentCount?: number;
   commentsUrl?: string;
   author?: string;
-  /** Clean hostname extracted from article URL */
   domain: string;
 }
 
@@ -76,5 +76,5 @@ export interface FeedsResponse {
   fetchedAt: string;
   cached: boolean;
   sourceHealth: SourceHealth[];
-  categoryCounts: Record<CategoryId | "all", number>;
+  categoryCounts: Record<string, number>;
 }
