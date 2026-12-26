@@ -198,9 +198,9 @@ export function ReaderDrawer({
           </div>
         </div>
 
-        {/* Footer keyboard hints */}
-        <div className="flex items-center justify-between border-t border-[var(--rule)] bg-[var(--paper-elevated)] px-5 py-2.5 font-mono text-[10.5px] text-[var(--ink-tertiary)] sm:px-6">
-          <span>Press Esc to close</span>
+        {/* Footer keyboard hints (desktop only) */}
+        <div className="hidden sm:flex items-center justify-between border-t border-[var(--rule)] bg-[var(--paper-elevated)] px-6 py-2.5 font-mono text-[11px] text-[var(--ink-tertiary)]">
+          <span>Esc to close</span>
           <span>S to save · R to refresh</span>
         </div>
       </aside>

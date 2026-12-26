@@ -4,9 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   Bookmark,
+  LayoutGrid,
+  List,
   Loader2,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -23,7 +26,6 @@ import type {
 import { ExportModal } from "./ExportModal";
 import { Masthead } from "./Masthead";
 import { ReaderDrawer } from "./ReaderDrawer";
-import { RitualBar } from "./RitualBar";
 import { StoryCard } from "./StoryCard";
 
 const STORAGE_SAVED = "morning-signal-saved-v1";
@@ -31,20 +33,11 @@ const STORAGE_READ = "morning-signal-read-v1";
 const STORAGE_MUTED = "morning-signal-muted-v1";
 const PAGE_SIZE = 18;
 
-function getGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return "Late Night Wire";
-  if (h < 12) return "Good Morning";
-  if (h < 17) return "Afternoon Check-in";
-  return "Evening Recap";
-}
-
 function getEditionDate(): string {
   return new Date().toLocaleDateString(undefined, {
-    weekday: "long",
+    weekday: "short",
     day: "numeric",
-    month: "long",
-    year: "numeric",
+    month: "short",
   });
 }
 
@@ -57,7 +50,6 @@ export function MorningSignalApp() {
     finance: 0,
     world: 0,
   });
-  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [totalAvailable, setTotalAvailable] = useState(0);
 
@@ -80,18 +72,17 @@ export function MorningSignalApp() {
   const [openStory, setOpenStory] = useState<Story | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  const [editionDate, setEditionDate] = useState("Morning Edition");
-  const [greeting, setGreeting] = useState("Good Morning");
+  const [editionDate, setEditionDate] = useState("Today");
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Hydrate client-only state safely
   useEffect(() => {
     setEditionDate(getEditionDate());
-    setGreeting(getGreeting());
     setDarkMode(document.documentElement.classList.contains("dark"));
 
     try {
@@ -174,7 +165,6 @@ export function MorningSignalApp() {
         });
         setSourceHealth(data.sourceHealth);
         setCategoryCounts(data.categoryCounts);
-        setFetchedAt(data.fetchedAt);
         setHasMore(data.hasMore);
         setTotalAvailable(data.totalAvailable);
         if (!append) setSelectedIndex(-1);
@@ -360,12 +350,14 @@ export function MorningSignalApp() {
   const remainingStories = showBroadsheetLayout ? displayedStories.slice(7) : displayedStories;
 
   const tabs: { id: FilterTab; label: string; count: number }[] = [
-    { id: "all", label: "All Topics", count: categoryCounts.all },
+    { id: "all", label: "All", count: categoryCounts.all },
     { id: "tech", label: "Tech & AI", count: categoryCounts.tech },
-    { id: "finance", label: "Quant & Markets", count: categoryCounts.finance },
+    { id: "finance", label: "Markets", count: categoryCounts.finance },
     { id: "world", label: "World & India", count: categoryCounts.world },
     { id: "saved", label: "Saved", count: savedStories.length },
   ];
+
+  const activeFilterCount = (activePhase !== "all" ? 1 : 0) + (activeSource ? 1 : 0);
 
   const activePhaseMeta =
     activePhase === "all" ? null : RITUAL_PHASES.find((p) => p.id === activePhase) ?? null;
@@ -374,22 +366,10 @@ export function MorningSignalApp() {
     <div className="flex min-h-screen flex-col">
       <Masthead
         editionDate={editionDate}
-        greeting={greeting}
         healthyCount={healthyCount}
         totalSources={sourceHealth.length || SOURCES.length}
-        fetchedAt={fetchedAt}
         loading={loading}
         darkMode={darkMode}
-        onToggleTheme={toggleTheme}
-        onRefresh={() => fetchFeeds({ offset: 0, append: false, refresh: true })}
-        onOpenControls={() => setControlsOpen(true)}
-      />
-
-      <RitualBar
-        activePhase={activePhase}
-        onSelectPhase={setActivePhase}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
         timerSeconds={timerSeconds}
         timerRunning={timerRunning}
         onToggleTimer={() => setTimerRunning((r) => !r)}
@@ -397,16 +377,19 @@ export function MorningSignalApp() {
           setTimerRunning(false);
           setTimerSeconds(0);
         }}
-        readCount={readIds.length}
+        onToggleTheme={toggleTheme}
+        onRefresh={() => fetchFeeds({ offset: 0, append: false, refresh: true })}
+        onOpenControls={() => setControlsOpen(true)}
       />
 
-      {/* Sticky Category & Search Strip */}
+      {/* Single Sticky Navigation Bar */}
       <nav
         aria-label="News sections"
         className="sticky top-0 z-30 border-b border-[var(--rule)] bg-[var(--paper)]/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          {/* Underline tabs */}
+          <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -417,88 +400,203 @@ export function MorningSignalApp() {
                     setActiveTab(tab.id);
                     setActiveSource("");
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 py-3 text-[13px] font-medium transition-colors ${
                     active
-                      ? "bg-[var(--ink)] text-[var(--paper)]"
-                      : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)] hover:text-[var(--ink)]"
+                      ? "text-[var(--ink)]"
+                      : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
                   }`}
                 >
-                  {tab.id === "saved" && <Bookmark className="h-3 w-3" />}
+                  {tab.id === "saved" && <Bookmark className="h-3.5 w-3.5" />}
                   <span>{tab.label}</span>
-                  <span
-                    className={`font-mono text-[10px] tabular-nums ${
-                      active ? "opacity-75" : "text-[var(--ink-tertiary)]"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
+                  {tab.id === "saved" && tab.count > 0 && (
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--accent)]">
+                      {tab.count}
+                    </span>
+                  )}
+                  {active && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--ink)]" />
+                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="relative flex items-center sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter headlines… (/)"
-              className="w-full rounded-sm border border-[var(--rule)] bg-[var(--paper-elevated)] py-1.5 pl-8 pr-7 text-xs text-[var(--ink)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--rule-strong)] focus:outline-none"
-            />
-            {searchQuery && (
+          {/* Right compact tools: Search + Filter toggle + View toggle */}
+          <div className="flex items-center gap-1.5 shrink-0 py-1.5">
+            <div className="relative hidden md:flex items-center w-48">
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search… (/)"
+                className="w-full rounded-sm border border-[var(--rule)] bg-[var(--paper-elevated)] py-1 pl-8 pr-6 text-xs text-[var(--ink)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--rule-strong)] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-1.5 text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {activeTab !== "saved" && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2 text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
+                onClick={() => setFiltersOpen((o) => !o)}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-colors ${
+                  filtersOpen || activeFilterCount > 0
+                    ? "border-[var(--rule-strong)] bg-[var(--ink)] text-[var(--paper)]"
+                    : "border-[var(--rule)] bg-[var(--paper-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                }`}
+                aria-expanded={filtersOpen}
               >
-                <X className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3 w-3" />
+                <span className="hidden sm:inline">Filter</span>
+                {activeFilterCount > 0 && (
+                  <span className="font-mono text-[10px]">{activeFilterCount}</span>
+                )}
               </button>
             )}
-          </div>
-        </div>
 
-        {/* Source filter chips */}
-        {activeTab !== "saved" && (
-          <div className="border-t border-[var(--rule)]/60">
-            <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto no-scrollbar px-4 py-2 sm:px-6 lg:px-8">
-              <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-tertiary)] mr-1">
-                Source:
-              </span>
+            <div className="inline-flex h-7 rounded-sm border border-[var(--rule)] bg-[var(--paper-elevated)] p-0.5">
               <button
                 type="button"
-                onClick={() => setActiveSource("")}
-                className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
-                  activeSource === ""
-                    ? "bg-[var(--paper-muted)] text-[var(--ink)]"
+                onClick={() => setViewMode("briefing")}
+                aria-label="Edition layout"
+                title="Edition layout"
+                className={`inline-flex w-7 items-center justify-center rounded-[2px] transition-colors ${
+                  viewMode === "briefing"
+                    ? "bg-[var(--ink)] text-[var(--paper)]"
                     : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
                 }`}
               >
-                All
+                <LayoutGrid className="h-3.5 w-3.5" />
               </button>
-              {activeSourceOptions.map((src) => {
-                const isSelected = activeSource === src.id;
-                const badge = getOutletBadgeStyle(src.id, darkMode);
-                return (
+              <button
+                type="button"
+                onClick={() => setViewMode("stream")}
+                aria-label="List layout"
+                title="List layout"
+                className={`inline-flex w-7 items-center justify-center rounded-[2px] transition-colors ${
+                  viewMode === "stream"
+                    ? "bg-[var(--ink)] text-[var(--paper)]"
+                    : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible Filter Drawer (Pace modes + Source chips + Mobile search) */}
+        {(filtersOpen || activeFilterCount > 0) && activeTab !== "saved" && (
+          <div className="border-t border-[var(--rule)]/70 bg-[var(--paper-elevated)]/60">
+            <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:px-6 lg:px-8">
+              {/* Mobile search */}
+              <div className="relative flex md:hidden items-center">
+                <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search headlines…"
+                  className="w-full rounded-sm border border-[var(--rule)] bg-[var(--paper)] py-1.5 pl-8 pr-7 text-xs text-[var(--ink)] placeholder:text-[var(--ink-tertiary)] focus:border-[var(--rule-strong)] focus:outline-none"
+                />
+                {searchQuery && (
                   <button
-                    key={src.id}
                     type="button"
-                    onClick={() => setActiveSource(isSelected ? "" : src.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
-                      isSelected ? "" : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)]/60 hover:text-[var(--ink)]"
-                    }`}
-                    style={isSelected ? badge : undefined}
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2 text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
                   >
-                    <span
-                      className="inline-block h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: badge.color }}
-                    />
-                    <span>{src.shortName}</span>
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                );
-              })}
+                )}
+              </div>
+
+              {/* Quick pacing modes */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span className="shrink-0 font-mono text-[11px] text-[var(--ink-tertiary)] mr-1">
+                  Pace:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActivePhase("all")}
+                  className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+                    activePhase === "all"
+                      ? "bg-[var(--ink)] text-[var(--paper)]"
+                      : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  All
+                </button>
+                {RITUAL_PHASES.map((phase) => {
+                  const isActive = activePhase === phase.id;
+                  return (
+                    <button
+                      key={phase.id}
+                      type="button"
+                      onClick={() => setActivePhase(isActive ? "all" : phase.id)}
+                      title={phase.description}
+                      className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+                        isActive
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                          : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {phase.label} <span className="font-mono text-[10px] opacity-70">{phase.minutes}m</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Outlet filter chips */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span className="shrink-0 font-mono text-[11px] text-[var(--ink-tertiary)] mr-1">
+                  Source:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveSource("")}
+                  className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+                    activeSource === ""
+                      ? "bg-[var(--paper-muted)] text-[var(--ink)]"
+                      : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  All
+                </button>
+                {activeSourceOptions.map((src) => {
+                  const isSelected = activeSource === src.id;
+                  const badge = getOutletBadgeStyle(src.id, darkMode);
+                  return (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => setActiveSource(isSelected ? "" : src.id)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+                        isSelected
+                          ? ""
+                          : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)] hover:text-[var(--ink)]"
+                      }`}
+                      style={isSelected ? badge : undefined}
+                    >
+                      <span
+                        className="inline-block h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: badge.color }}
+                      />
+                      <span>{src.shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
@@ -585,14 +683,6 @@ export function MorningSignalApp() {
 
             {/* 3-Column Front Page Grid */}
             <section>
-              <div className="mb-3 flex items-center justify-between border-b border-[var(--rule)] pb-2">
-                <h2 className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink-tertiary)]">
-                  Top Signals · Mixed Front Page
-                </h2>
-                <span className="font-mono text-xs text-[var(--ink-tertiary)]">
-                  Hacker News + AI, Markets &amp; World
-                </span>
-              </div>
               <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
                 {secondaryStories.map((story, idx) => (
                   <StoryCard
@@ -613,13 +703,10 @@ export function MorningSignalApp() {
             {/* Deeper Feed List */}
             {remainingStories.length > 0 && (
               <section>
-                <div className="mb-1 flex items-center justify-between border-b border-[var(--rule-strong)] pb-2">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink)]">
-                    Further Reading
+                <div className="mb-1 border-b border-[var(--rule)] pb-2">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-tertiary)]">
+                    More stories
                   </h2>
-                  <span className="font-mono text-xs text-[var(--ink-tertiary)] tabular-nums">
-                    {displayedStories.length} of {totalAvailable}+ shown
-                  </span>
                 </div>
                 <div>
                   {remainingStories.map((story, idx) => (
@@ -716,12 +803,12 @@ export function MorningSignalApp() {
         )}
       </main>
 
-      {/* Editorial Footer */}
-      <footer className="border-t border-[var(--rule)] bg-[var(--paper-elevated)]/60 py-5">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 font-mono text-[11px] text-[var(--ink-tertiary)] sm:flex-row sm:px-6 lg:px-8">
-          <span>Morning Signal · Server-aggregated RSS &amp; Hacker News API</span>
-          <span className="hidden sm:inline">
-            Shortcuts: J/K move · Enter open · S save · M more · / search · R refresh
+      {/* Minimal Footer */}
+      <footer className="border-t border-[var(--rule)] py-5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 font-mono text-[11px] text-[var(--ink-tertiary)] sm:px-6 lg:px-8">
+          <span>Morning Signal</span>
+          <span className="hidden md:inline">
+            J/K move · Enter open · S save · M more · / search · R refresh
           </span>
         </div>
       </footer>
