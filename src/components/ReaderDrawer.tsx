@@ -7,17 +7,44 @@ import type { Story } from "@/lib/types";
 import { timeAgo } from "./StoryCard";
 
 interface ArticleBlock {
-  type: "p" | "h2" | "h3" | "blockquote" | "pre" | "li";
+  type: "p" | "h2" | "h3" | "blockquote" | "pre" | "li" | "img";
   text: string;
+  src?: string;
+  alt?: string;
+  caption?: string;
 }
 
 interface ArticlePayload {
   ok: boolean;
   byline?: string | null;
+  heroImage?: string | null;
   readTimeMin?: number;
   wordCount?: number;
   blocks?: ArticleBlock[];
   reason?: string;
+}
+
+function ArticleFigure({ src, alt, caption }: { src: string; alt?: string; caption?: string }) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  return (
+    <figure className="my-5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt || ""}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setHidden(true)}
+        className="w-full max-h-[420px] rounded-sm border border-[var(--rule)] object-cover bg-[var(--paper-muted)]"
+      />
+      {(caption || alt) && (
+        <figcaption className="mt-2 font-sans text-xs leading-snug text-[var(--ink-tertiary)]">
+          {caption || alt}
+        </figcaption>
+      )}
+    </figure>
+  );
 }
 
 interface ReaderDrawerProps {
@@ -224,7 +251,20 @@ export function ReaderDrawer({
           {/* Full extracted article (Reader Mode) */}
           {fullArticle?.blocks && fullArticle.blocks.length > 0 ? (
             <div className="mt-6 space-y-4 font-serif text-[18px] leading-[1.72] text-[var(--ink)]">
+              {fullArticle.heroImage && (
+                <ArticleFigure src={fullArticle.heroImage} alt={story.title} />
+              )}
               {fullArticle.blocks.map((block, i) => {
+                if (block.type === "img" && block.src) {
+                  return (
+                    <ArticleFigure
+                      key={i}
+                      src={block.src}
+                      alt={block.alt}
+                      caption={block.caption}
+                    />
+                  );
+                }
                 if (block.type === "h2") {
                   return (
                     <h3 key={i} className="pt-3 font-serif text-xl font-semibold leading-snug text-[var(--ink)]">

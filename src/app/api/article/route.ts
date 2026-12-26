@@ -5,8 +5,11 @@ import { parseHTML } from "linkedom";
 export const dynamic = "force-dynamic";
 
 export interface ArticleBlock {
-  type: "p" | "h2" | "h3" | "blockquote" | "pre" | "li";
+  type: "p" | "h2" | "h3" | "blockquote" | "pre" | "li" | "img";
   text: string;
+  src?: string;
+  alt?: string;
+  caption?: string;
 }
 
 interface CachedArticle {
@@ -14,6 +17,7 @@ interface CachedArticle {
   title?: string;
   byline?: string | null;
   siteName?: string | null;
+  heroImage?: string | null;
   readTimeMin?: number;
   wordCount?: number;
   blocks?: ArticleBlock[];
@@ -61,29 +65,113 @@ function setCache(key: string, value: CachedArticle) {
   articleCache.set(key, value);
 }
 
-function extractBlocks(contentHtml: string): ArticleBlock[] {
+function resolveImageUrl(raw: string | null | undefined, baseUrl: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith("data:")) return null;
+  try {
+    const resolved = new URL(trimmed, baseUrl);
+    if (resolved.protocol !== "https:" && resolved.protocol !== "http:") return null;
+    if (isBlockedHost(resolved.hostname)) return null;
+    return resolved.toString();
+  } catch {
+    return null;
+  }
+}
+
+function pickImgSrc(img: Element, baseUrl: string): string | null {
+  const candidates = [
+    img.getAttribute("data-src"),
+    img.getAttribute("data-lazy-src"),
+    img.getAttribute("data-original"),
+    img.getAttribute("src"),
+  ];
+  for (const c of candidates) {
+    const url = resolveImageUrl(c, baseUrl);
+    if (url) return url;
+  }
+  const srcset = img.getAttribute("srcset");
+  if (srcset) {
+    const first = srcset.split(",")[0]?.trim().split(/\s+/)[0];
+    const url = resolveImageUrl(first, baseUrl);
+    if (url) return url;
+  }
+  return null;
+}
+
+function isTinyOrTrackingImage(img: Element, src: string): boolean {
+  const lower = src.toLowerCase();
+  if (
+    lower.includes("pixel") ||
+    lower.includes("tracking") ||
+    lower.includes("spacer") ||
+    lower.includes("1x1") ||
+    lower.includes("gravatar.com") ||
+    lower.endsWith(".svg")
+  ) {
+    return true;
+  }
+  const w = Number(img.getAttribute("width") ?? "0");
+  const h = Number(img.getAttribute("height") ?? "0");
+  if ((w > 0 && w < 120) || (h > 0 && h < 80)) return true;
+  return false;
+}
+
+function extractHeroImage(doc: Document, baseUrl: string): string | null {
+  const selectors = [
+    'meta[property="og:image"]',
+    'meta[property="og:image:secure_url"]',
+    'meta[name="twitter:image"]',
+    'meta[name="twitter:image:src"]',
+  ];
+  for (const sel of selectors) {
+    const el = doc.querySelector(sel);
+    const url = resolveImageUrl(el?.getAttribute("content"), baseUrl);
+    if (url) return url;
+  }
+  return null;
+}
+
+function extractBlocks(contentHtml: string, baseUrl: string, heroImage: string | null): ArticleBlock[] {
   const { document } = parseHTML(`<!doctype html><html><body>${contentHtml}</body></html>`);
   const blocks: ArticleBlock[] = [];
-  const seen = new Set<string>();
+  const seenText = new Set<string>();
+  const seenImgs = new Set<string>();
+  if (heroImage) seenImgs.add(heroImage);
 
-  const nodes = document.querySelectorAll("p, h2, h3, blockquote, pre, li");
+  let imageCount = 0;
+  const nodes = document.querySelectorAll("p, h2, h3, blockquote, pre, li, img");
   for (const node of nodes) {
     const tag = node.tagName.toLowerCase();
-    // Skip paragraphs nested inside blockquotes or list items to avoid duplication
-    if (tag === "p" && (node.closest("blockquote") || node.closest("li"))) {
+
+    if (tag === "img") {
+      if (imageCount >= 12) continue;
+      const src = pickImgSrc(node, baseUrl);
+      if (!src || seenImgs.has(src) || isTinyOrTrackingImage(node, src)) continue;
+      seenImgs.add(src);
+      imageCount++;
+      const fig = node.closest("figure");
+      const caption = fig?.querySelector("figcaption")?.textContent?.replace(/\s+/g, " ").trim();
+      const alt = node.getAttribute("alt")?.replace(/\s+/g, " ").trim() ?? "";
+      blocks.push({ type: "img", text: alt, src, alt, caption: caption || undefined });
+      continue;
+    }
+
+    // Skip paragraphs nested inside blockquotes, list items, or figcaptions
+    if (tag === "p" && (node.closest("blockquote") || node.closest("li") || node.closest("figcaption"))) {
       continue;
     }
     const raw = node.textContent ?? "";
     const text = tag === "pre" ? raw.trim() : raw.replace(/\s+/g, " ").trim();
     if (!text) continue;
     if (tag === "p" && text.length < 24) continue;
-    if (seen.has(text)) continue;
-    seen.add(text);
+    if (seenText.has(text)) continue;
+    seenText.add(text);
 
     if (tag === "p" || tag === "h2" || tag === "h3" || tag === "blockquote" || tag === "pre" || tag === "li") {
       blocks.push({ type: tag, text });
     }
-    if (blocks.length >= 140) break;
+    if (blocks.length >= 160) break;
   }
   return blocks;
 }
@@ -165,6 +253,8 @@ export async function GET(req: NextRequest) {
 
     const html = (await res.text()).slice(0, MAX_HTML_BYTES);
     const { document } = parseHTML(html);
+    const finalUrl = res.url || parsedUrl.toString();
+    const heroImage = extractHeroImage(document as unknown as Document, finalUrl);
     const reader = new Readability(document as unknown as Document);
     const article = reader.parse();
 
@@ -178,8 +268,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(payload);
     }
 
-    const blocks = extractBlocks(article.content);
-    const wordCount = blocks.reduce((sum, b) => sum + b.text.split(/\s+/).filter(Boolean).length, 0);
+    const blocks = extractBlocks(article.content, finalUrl, heroImage);
+    const wordCount = blocks
+      .filter((b) => b.type !== "img")
+      .reduce((sum, b) => sum + b.text.split(/\s+/).filter(Boolean).length, 0);
 
     // Reject tiny fragments (usually paywall teasers or bot-check pages)
     if (blocks.length < 2 || wordCount < 60) {
@@ -197,6 +289,7 @@ export async function GET(req: NextRequest) {
       title: article.title?.trim() || undefined,
       byline: article.byline?.trim() || null,
       siteName: article.siteName?.trim() || null,
+      heroImage,
       wordCount,
       readTimeMin: Math.max(1, Math.round(wordCount / 225)),
       blocks,
