@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { queryFeeds } from "@/lib/rss";
+import type { CategoryId } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const rawCat = searchParams.get("category") ?? "all";
+  const category: CategoryId | "all" =
+    rawCat === "tech" || rawCat === "finance" || rawCat === "world" ? rawCat : "all";
+
+  const offset = Number(searchParams.get("offset") ?? "0") || 0;
+  const limit = Number(searchParams.get("limit") ?? "18") || 18;
+  const sourceId = searchParams.get("source") || undefined;
+  const query = searchParams.get("q") || undefined;
+  const refresh = searchParams.get("refresh") === "1";
+  const fetchMoreDepth = searchParams.get("deep") === "1";
+  const mutedParam = searchParams.get("muted") ?? "";
+  const mutedSources = mutedParam
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  try {
+    const data = await queryFeeds({
+      category,
+      sourceId,
+      query,
+      offset,
+      limit,
+      refresh,
+      mutedSources,
+      fetchMoreDepth,
+    });
+    return NextResponse.json(data, {
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to load feeds" },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Warm Broadsheet Light Theme (Default) */
+:root {
+  --paper: #f6f3ec;
+  --paper-elevated: #fcfaf5;
+  --paper-muted: #ece7dc;
+  --ink: #171512;
+  --ink-secondary: #4e4940;
+  --ink-tertiary: #7c7569;
+  --rule: #d8d1c4;
+  --rule-strong: #23201c;
+  --accent: #b84422;
+  --accent-soft: #f3e0d9;
+  --signal-tech: #1c5d49;
+  --signal-tech-bg: #dcebe5;
+  --signal-finance: #9a5b13;
+  --signal-finance-bg: #f6e7d3;
+  --signal-world: #2c4a7c;
+  --signal-world-bg: #dde6f3;
+  color-scheme: light;
+}
+
+/* Carbon Broadsheet Dark Theme */
+.dark {
+  --paper: #111110;
+  --paper-elevated: #181816;
+  --paper-muted: #21211e;
+  --ink: #ede9e0;
+  --ink-secondary: #b5afa2;
+  --ink-tertiary: #847e72;
+  --rule: #2d2c28;
+  --rule-strong: #ede9e0;
+  --accent: #e06c47;
+  --accent-soft: #2e1d17;
+  --signal-tech: #5cc9a3;
+  --signal-tech-bg: #152b24;
+  --signal-finance: #ebb062;
+  --signal-finance-bg: #2b2113;
+  --signal-world: #7ea8ec;
+  --signal-world-bg: #172336;
+  color-scheme: dark;
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+/* Subtle paper grain texture overlay */
+.paper-grain {
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0.5px, transparent 0.5px);
+  background-size: 16px 16px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-reveal {
+  animation: fadeSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-drawer {
+  animation: drawerIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulseDot 2.2s ease-in-out infinite;
+}
