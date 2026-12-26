@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { SOURCES } from "./sources";
-import type { CategoryId, FeedsResponse, SourceConfig, SourceHealth, Story } from "./types";
+import type { CategoryId, FeedsResponse, RitualPhaseId, SourceConfig, SourceHealth, Story } from "./types";
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const FETCH_TIMEOUT_MS = 9000;
@@ -90,11 +90,75 @@ function computeSignalScore(
 ): number {
   const ageHours = Math.max(0.25, (Date.now() - publishedMs) / (1000 * 60 * 60));
   const freshness = 100 / Math.pow(ageHours + 2.5, 0.52);
+  // Modest HN boost so strong discussions rise without drowning every other outlet
   const hnBoost =
     typeof points === "number"
-      ? Math.min(28, Math.log10(points + 10) * 9) + Math.min(12, Math.log10((commentCount ?? 0) + 5) * 4)
+      ? Math.min(14, Math.log10(points + 10) * 4.5) + Math.min(6, Math.log10((commentCount ?? 0) + 5) * 2)
       : 0;
   return Math.round((freshness * source.weight + hnBoost) * 10) / 10;
+}
+
+/**
+ * Interleaves stories so Hacker News leads prominently (~40% of slots) while
+ * Quant/Markets, World/India, and AI newsletters appear immediately on page 1.
+ */
+function balanceAllStories(stories: Story[]): Story[] {
+  const hn = stories.filter((s) => s.sourceId === "hn");
+  const techOther = interleaveBySource(
+    stories.filter((s) => s.category === "tech" && s.sourceId !== "hn")
+  );
+  const finance = interleaveBySource(stories.filter((s) => s.category === "finance"));
+  const world = interleaveBySource(stories.filter((s) => s.category === "world"));
+
+  // Repeating 9-slot rhythm: HN, Finance, HN, World, Tech-Other, HN, Finance, World, HN
+  // (~44% HN, ~22% Finance, ~22% World, ~11% AI/TLDR newsletters)
+  const buckets: Story[][] = [hn, finance, techOther, world];
+  const pattern = [0, 1, 0, 3, 2, 0, 1, 3, 0];
+  const idx = [0, 0, 0, 0];
+  const out: Story[] = [];
+  const total = stories.length;
+
+  let safety = 0;
+  while (out.length < total && safety < total * 4) {
+    const slot = pattern[safety % pattern.length];
+    safety++;
+    if (idx[slot] < buckets[slot].length) {
+      out.push(buckets[slot][idx[slot]++]);
+    } else {
+      // Fallback to whichever bucket still has items (preferring HN first)
+      for (const fallback of [0, 1, 3, 2]) {
+        if (idx[fallback] < buckets[fallback].length) {
+          out.push(buckets[fallback][idx[fallback]++]);
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function interleaveBySource(stories: Story[]): Story[] {
+  const bySource = new Map<string, Story[]>();
+  for (const s of stories) {
+    const arr = bySource.get(s.sourceId);
+    if (arr) arr.push(s);
+    else bySource.set(s.sourceId, [s]);
+  }
+  const queues = Array.from(bySource.values());
+  const out: Story[] = [];
+  let round = 0;
+  let added = true;
+  while (added) {
+    added = false;
+    for (const q of queues) {
+      if (round < q.length) {
+        out.push(q[round]);
+        added = true;
+      }
+    }
+    round++;
+  }
+  return out;
 }
 
 function asArray<T>(val: T | T[] | undefined | null): T[] {
@@ -369,6 +433,7 @@ export async function loadAllFeeds(forceRefresh = false): Promise<{ entry: Cache
 
 export interface QueryOptions {
   category?: CategoryId | "all";
+  phase?: RitualPhaseId | "all";
   sourceId?: string;
   query?: string;
   offset?: number;
@@ -381,12 +446,15 @@ export interface QueryOptions {
 export async function queryFeeds(opts: QueryOptions): Promise<FeedsResponse> {
   const { entry, cached } = await loadAllFeeds(Boolean(opts.refresh));
   const category = opts.category ?? "all";
+  const phase = opts.phase ?? "all";
   const offset = Math.max(0, opts.offset ?? 0);
   const limit = Math.min(40, Math.max(6, opts.limit ?? 18));
   const muted = new Set(opts.mutedSources ?? []);
 
-  // Category counts (respecting muted sources)
-  const visibleBase = entry.stories.filter((s) => !muted.has(s.sourceId));
+  // Category counts (respecting muted sources and active phase filter)
+  const visibleBase = entry.stories.filter(
+    (s) => !muted.has(s.sourceId) && (phase === "all" || s.ritualPhase === phase)
+  );
   const categoryCounts: Record<CategoryId | "all", number> = {
     all: visibleBase.length,
     tech: visibleBase.filter((s) => s.category === "tech").length,
@@ -410,6 +478,27 @@ export async function queryFeeds(opts: QueryOptions): Promise<FeedsResponse> {
         s.sourceName.toLowerCase().includes(q) ||
         s.domain.toLowerCase().includes(q)
     );
+  }
+
+  // Balance outlets so Hacker News leads prominently without hiding other outlets
+  if (!opts.sourceId && !opts.query?.trim()) {
+    if (category === "all" && phase === "all") {
+      filtered = balanceAllStories(filtered);
+    } else if (category === "tech" && phase === "all") {
+      const hn = filtered.filter((s) => s.sourceId === "hn");
+      const rest = interleaveBySource(filtered.filter((s) => s.sourceId !== "hn"));
+      const merged: Story[] = [];
+      let hi = 0;
+      let ri = 0;
+      while (hi < hn.length || ri < rest.length) {
+        if (hi < hn.length) merged.push(hn[hi++]);
+        if (hi < hn.length) merged.push(hn[hi++]);
+        if (ri < rest.length) merged.push(rest[ri++]);
+      }
+      filtered = merged;
+    } else {
+      filtered = interleaveBySource(filtered);
+    }
   }
 
   let slice = filtered.slice(offset, offset + limit);

@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { CATEGORY_META, SOURCES } from "@/lib/sources";
+import { CATEGORY_META, getOutletBadgeStyle, RITUAL_PHASES, SOURCES } from "@/lib/sources";
 import type {
   CategoryId,
   FeedsResponse,
@@ -151,6 +151,7 @@ export function MorningSignalApp() {
       try {
         const params = new URLSearchParams();
         params.set("category", activeTab);
+        params.set("phase", activePhase);
         params.set("offset", String(offset));
         params.set("limit", String(PAGE_SIZE));
         if (activeSource) params.set("source", activeSource);
@@ -184,7 +185,7 @@ export function MorningSignalApp() {
         setLoadingMore(false);
       }
     },
-    [activeTab, activeSource, debouncedQuery, mutedSources]
+    [activeTab, activePhase, activeSource, debouncedQuery, mutedSources]
   );
 
   // Trigger fetch on filter changes
@@ -192,7 +193,7 @@ export function MorningSignalApp() {
     if (activeTab !== "saved") {
       fetchFeeds({ offset: 0, append: false, refresh: false });
     }
-  }, [activeTab, activeSource, debouncedQuery, mutedSources, fetchFeeds]);
+  }, [activeTab, activePhase, activeSource, debouncedQuery, mutedSources, fetchFeeds]);
 
   const readSet = useMemo(() => new Set(readIds), [readIds]);
   const savedSet = useMemo(() => new Set(savedStories.map((s) => s.id)), [savedStories]);
@@ -260,12 +261,12 @@ export function MorningSignalApp() {
     [markRead]
   );
 
-  // Visible stories after local saved / ritual phase filters
+  // Visible stories (server filters phase/category/source/search for live feeds; filter locally for Saved)
   const displayedStories = useMemo(() => {
-    const base = activeTab === "saved" ? savedStories : stories;
-    return base.filter((s) => {
+    if (activeTab !== "saved") return stories;
+    return savedStories.filter((s) => {
       if (activePhase !== "all" && s.ritualPhase !== activePhase) return false;
-      if (activeTab === "saved" && debouncedQuery.trim()) {
+      if (debouncedQuery.trim()) {
         const q = debouncedQuery.trim().toLowerCase();
         return (
           s.title.toLowerCase().includes(q) ||
@@ -359,12 +360,15 @@ export function MorningSignalApp() {
   const remainingStories = showBroadsheetLayout ? displayedStories.slice(7) : displayedStories;
 
   const tabs: { id: FilterTab; label: string; count: number }[] = [
-    { id: "all", label: "All Wires", count: categoryCounts.all },
+    { id: "all", label: "All Topics", count: categoryCounts.all },
     { id: "tech", label: "Tech & AI", count: categoryCounts.tech },
     { id: "finance", label: "Quant & Markets", count: categoryCounts.finance },
     { id: "world", label: "World & India", count: categoryCounts.world },
     { id: "saved", label: "Saved", count: savedStories.length },
   ];
+
+  const activePhaseMeta =
+    activePhase === "all" ? null : RITUAL_PHASES.find((p) => p.id === activePhase) ?? null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -459,16 +463,16 @@ export function MorningSignalApp() {
         {/* Source filter chips */}
         {activeTab !== "saved" && (
           <div className="border-t border-[var(--rule)]/60">
-            <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto no-scrollbar px-4 py-1.5 sm:px-6 lg:px-8">
-              <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.09em] text-[var(--ink-tertiary)] mr-1">
-                Wire:
+            <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto no-scrollbar px-4 py-2 sm:px-6 lg:px-8">
+              <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-tertiary)] mr-1">
+                Source:
               </span>
               <button
                 type="button"
                 onClick={() => setActiveSource("")}
-                className={`shrink-0 rounded-sm px-2 py-0.5 text-[11px] font-mono transition-colors ${
+                className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeSource === ""
-                    ? "bg-[var(--paper-muted)] text-[var(--ink)] font-medium"
+                    ? "bg-[var(--paper-muted)] text-[var(--ink)]"
                     : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -476,24 +480,22 @@ export function MorningSignalApp() {
               </button>
               {activeSourceOptions.map((src) => {
                 const isSelected = activeSource === src.id;
-                const cat = CATEGORY_META[src.category];
+                const badge = getOutletBadgeStyle(src.id, darkMode);
                 return (
                   <button
                     key={src.id}
                     type="button"
                     onClick={() => setActiveSource(isSelected ? "" : src.id)}
-                    className={`shrink-0 rounded-sm px-2 py-0.5 text-[11px] font-mono transition-colors ${
-                      isSelected
-                        ? "font-medium"
-                        : "text-[var(--ink-tertiary)] hover:text-[var(--ink)]"
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+                      isSelected ? "" : "text-[var(--ink-secondary)] hover:bg-[var(--paper-muted)]/60 hover:text-[var(--ink)]"
                     }`}
-                    style={
-                      isSelected
-                        ? { color: cat.color, backgroundColor: cat.bg }
-                        : undefined
-                    }
+                    style={isSelected ? badge : undefined}
                   >
-                    {src.shortName}
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: badge.color }}
+                    />
+                    <span>{src.shortName}</span>
                   </button>
                 );
               })}
@@ -573,6 +575,7 @@ export function MorningSignalApp() {
             <StoryCard
               story={leadStory}
               variant="lead"
+              darkMode={darkMode}
               isSaved={savedSet.has(leadStory.id)}
               isRead={readSet.has(leadStory.id)}
               isSelected={selectedIndex === 0}
@@ -583,11 +586,11 @@ export function MorningSignalApp() {
             {/* 3-Column Front Page Grid */}
             <section>
               <div className="mb-3 flex items-center justify-between border-b border-[var(--rule)] pb-2">
-                <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-tertiary)]">
-                  Top Signals · Front Page
+                <h2 className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink-tertiary)]">
+                  Top Signals · Mixed Front Page
                 </h2>
-                <span className="font-mono text-[11px] text-[var(--ink-tertiary)]">
-                  Ranked by freshness &amp; signal
+                <span className="font-mono text-xs text-[var(--ink-tertiary)]">
+                  Hacker News + AI, Markets &amp; World
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
@@ -596,6 +599,7 @@ export function MorningSignalApp() {
                     key={story.id}
                     story={story}
                     variant="column"
+                    darkMode={darkMode}
                     isSaved={savedSet.has(story.id)}
                     isRead={readSet.has(story.id)}
                     isSelected={selectedIndex === idx + 1}
@@ -606,14 +610,14 @@ export function MorningSignalApp() {
               </div>
             </section>
 
-            {/* Deeper Wire List */}
+            {/* Deeper Feed List */}
             {remainingStories.length > 0 && (
               <section>
                 <div className="mb-1 flex items-center justify-between border-b border-[var(--rule-strong)] pb-2">
-                  <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink)]">
-                    Further Reading · The Wire
+                  <h2 className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink)]">
+                    Further Reading
                   </h2>
-                  <span className="font-mono text-[11px] text-[var(--ink-tertiary)] tabular-nums">
+                  <span className="font-mono text-xs text-[var(--ink-tertiary)] tabular-nums">
                     {displayedStories.length} of {totalAvailable}+ shown
                   </span>
                 </div>
@@ -624,6 +628,7 @@ export function MorningSignalApp() {
                       story={story}
                       variant="row"
                       index={idx + 7}
+                      darkMode={darkMode}
                       isSaved={savedSet.has(story.id)}
                       isRead={readSet.has(story.id)}
                       isSelected={selectedIndex === idx + 7}
@@ -641,14 +646,16 @@ export function MorningSignalApp() {
         {!loading && !showBroadsheetLayout && displayedStories.length > 0 && (
           <section className="animate-reveal">
             <div className="mb-1 flex items-center justify-between border-b border-[var(--rule-strong)] pb-2">
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink)]">
+              <h2 className="font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink)]">
                 {activeTab === "saved"
                   ? "Reading List"
+                  : activePhaseMeta
+                  ? `${activePhaseMeta.label} · ${activePhaseMeta.minutes}m`
                   : activeTab === "all"
-                  ? "Unified Wire Stream"
+                  ? "All Topics"
                   : CATEGORY_META[activeTab].fullLabel}
               </h2>
-              <span className="font-mono text-[11px] text-[var(--ink-tertiary)] tabular-nums">
+              <span className="font-mono text-xs text-[var(--ink-tertiary)] tabular-nums">
                 {displayedStories.length} stories
               </span>
             </div>
@@ -659,6 +666,7 @@ export function MorningSignalApp() {
                   story={story}
                   variant="row"
                   index={idx}
+                  darkMode={darkMode}
                   isSaved={savedSet.has(story.id)}
                   isRead={readSet.has(story.id)}
                   isSelected={selectedIndex === idx}
@@ -721,6 +729,7 @@ export function MorningSignalApp() {
       {/* Quick-Read Preview Drawer */}
       <ReaderDrawer
         story={openStory}
+        darkMode={darkMode}
         isSaved={openStory ? savedSet.has(openStory.id) : false}
         isRead={openStory ? readSet.has(openStory.id) : false}
         onClose={() => setOpenStory(null)}
@@ -731,6 +740,7 @@ export function MorningSignalApp() {
       {/* Sources, OPML & Obsidian Digest Modal */}
       <ExportModal
         open={controlsOpen}
+        darkMode={darkMode}
         onClose={() => setControlsOpen(false)}
         sourceHealth={sourceHealth}
         mutedSources={mutedSources}

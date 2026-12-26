@@ -57,7 +57,7 @@ export function Masthead({
             <span className="truncate">{editionDate}</span>
             <span className="hidden sm:inline opacity-40">·</span>
             <span className="hidden sm:inline">
-              {totalSources > 0 ? `${healthyCount}/${totalSources} wires live` : "Connecting wires…"}
+              {totalSources > 0 ? `${healthyCount}/${totalSources} sources live` : "Connecting sources…"}
             </span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -72,9 +72,9 @@ export function Masthead({
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold tracking-[-0.025em] leading-[0.98] text-[var(--ink)]">
               Morning Signal<span className="text-[var(--accent)]">.</span>
             </h1>
-            <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--ink-secondary)] tracking-tight">
-              A 10-minute broadsheet uniting{" "}
-              <span className="text-[var(--ink)] font-medium">Tech &amp; AI</span>,{" "}
+            <p className="mt-2 text-sm text-[var(--ink-secondary)] tracking-tight">
+              One morning feed uniting{" "}
+              <span className="text-[var(--ink)] font-medium">Hacker News &amp; AI</span>,{" "}
               <span className="text-[var(--ink)] font-medium">Quant &amp; Markets</span>, and{" "}
               <span className="text-[var(--ink)] font-medium">World &amp; India</span>.
             </p>

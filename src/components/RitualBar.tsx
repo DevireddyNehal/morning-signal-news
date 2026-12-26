@@ -48,13 +48,13 @@ export function RitualBar({
             <button
               type="button"
               onClick={() => onSelectPhase("all")}
-              className={`shrink-0 rounded-sm border px-2.5 py-1.5 text-[11px] font-mono uppercase tracking-[0.06em] transition-colors ${
+              className={`shrink-0 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors ${
                 activePhase === "all"
                   ? "border-[var(--rule-strong)] bg-[var(--ink)] text-[var(--paper)]"
                   : "border-[var(--rule)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]"
               }`}
             >
-              Full Ritual
+              All
             </button>
 
             {RITUAL_PHASES.map((phase) => {
@@ -65,15 +65,15 @@ export function RitualBar({
                   type="button"
                   onClick={() => onSelectPhase(isActive ? "all" : phase.id)}
                   title={phase.description}
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-[11px] transition-colors ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs transition-colors ${
                     isActive
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)] font-medium"
                       : "border-[var(--rule)] bg-transparent text-[var(--ink-secondary)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]"
                   }`}
                 >
-                  <span className="font-mono text-[10px] opacity-70">{phase.step}</span>
+                  <span className="font-mono text-[11px] opacity-65">{phase.step}</span>
                   <span className="font-medium">{phase.label}</span>
-                  <span className="font-mono text-[10px] text-[var(--ink-tertiary)]">{phase.minutes}m</span>
+                  <span className="font-mono text-[11px] text-[var(--ink-tertiary)]">{phase.minutes}m</span>
                 </button>
               );
             })}
@@ -126,28 +126,28 @@ export function RitualBar({
               <button
                 type="button"
                 onClick={() => onChangeViewMode("briefing")}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1 text-xs font-medium transition-colors ${
                   viewMode === "briefing"
                     ? "bg-[var(--ink)] text-[var(--paper)]"
                     : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 }`}
-                title="Structured broadsheet layout"
+                title="Structured front-page layout"
               >
-                <LayoutGrid className="h-3 w-3" />
+                <LayoutGrid className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Edition</span>
               </button>
               <button
                 type="button"
                 onClick={() => onChangeViewMode("stream")}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2.5 py-1 text-xs font-medium transition-colors ${
                   viewMode === "stream"
                     ? "bg-[var(--ink)] text-[var(--paper)]"
                     : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
                 }`}
-                title="Dense chronological & ranked stream"
+                title="Compact numbered list"
               >
-                <List className="h-3 w-3" />
-                <span className="hidden sm:inline">Stream</span>
+                <List className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">List</span>
               </button>
             </div>
           </div>

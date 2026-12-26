@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { queryFeeds } from "@/lib/rss";
-import type { CategoryId } from "@/lib/types";
+import type { CategoryId, RitualPhaseId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,10 @@ export async function GET(req: NextRequest) {
   const rawCat = searchParams.get("category") ?? "all";
   const category: CategoryId | "all" =
     rawCat === "tech" || rawCat === "finance" || rawCat === "world" ? rawCat : "all";
+
+  const rawPhase = searchParams.get("phase") ?? "all";
+  const phase: RitualPhaseId | "all" =
+    rawPhase === "inbox" || rawPhase === "deep" || rawPhase === "grounding" ? rawPhase : "all";
 
   const offset = Number(searchParams.get("offset") ?? "0") || 0;
   const limit = Number(searchParams.get("limit") ?? "18") || 18;
@@ -25,6 +29,7 @@ export async function GET(req: NextRequest) {
   try {
     const data = await queryFeeds({
       category,
+      phase,
       sourceId,
       query,
       offset,

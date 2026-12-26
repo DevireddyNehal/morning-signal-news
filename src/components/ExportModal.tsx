@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { Check, Copy, Download, ExternalLink, Radio, X } from "lucide-react";
-import { CATEGORY_META, SOURCES } from "@/lib/sources";
+import { getOutletBadgeStyle, CATEGORY_META, SOURCES } from "@/lib/sources";
 import { generateMarkdownDigest } from "@/lib/export";
 import type { SourceHealth, Story } from "@/lib/types";
 
 interface ExportModalProps {
   open: boolean;
+  darkMode?: boolean;
   onClose: () => void;
   sourceHealth: SourceHealth[];
   mutedSources: string[];
@@ -18,6 +19,7 @@ interface ExportModalProps {
 
 export function ExportModal({
   open,
+  darkMode = false,
   onClose,
   sourceHealth,
   mutedSources,
@@ -143,8 +145,8 @@ export function ExportModal({
           {/* Live source health & toggles */}
           <div>
             <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-tertiary)]">
-                Active Wires ({SOURCES.length - mutedSources.length}/{SOURCES.length})
+              <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--ink-tertiary)]">
+                Active Sources ({SOURCES.length - mutedSources.length}/{SOURCES.length})
               </h3>
               {mutedSources.length > 0 && (
                 <button
@@ -185,8 +187,8 @@ export function ExportModal({
                           {source.name}
                         </span>
                         <span
-                          className="hidden sm:inline rounded-sm px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider"
-                          style={{ color: meta.color, backgroundColor: meta.bg }}
+                          className="hidden sm:inline rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+                          style={getOutletBadgeStyle(source.id, darkMode)}
                         >
                           {meta.label}
                         </span>

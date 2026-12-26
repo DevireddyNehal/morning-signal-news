@@ -2,12 +2,13 @@
 
 import { useEffect } from "react";
 import { ArrowUpRight, Bookmark, Check, Clock, MessageSquare, TrendingUp, X } from "lucide-react";
-import { CATEGORY_META, SOURCE_MAP } from "@/lib/sources";
+import { getOutletBadgeStyle, CATEGORY_META, SOURCE_MAP } from "@/lib/sources";
 import type { Story } from "@/lib/types";
 import { timeAgo } from "./StoryCard";
 
 interface ReaderDrawerProps {
   story: Story | null;
+  darkMode?: boolean;
   isSaved: boolean;
   isRead: boolean;
   onClose: () => void;
@@ -17,6 +18,7 @@ interface ReaderDrawerProps {
 
 export function ReaderDrawer({
   story,
+  darkMode = false,
   isSaved,
   isRead,
   onClose,
@@ -35,6 +37,7 @@ export function ReaderDrawer({
   if (!story) return null;
   const meta = CATEGORY_META[story.category];
   const source = SOURCE_MAP[story.sourceId];
+  const badgeStyle = getOutletBadgeStyle(story.sourceId, darkMode);
 
   const publishedFull = (() => {
     try {
@@ -70,8 +73,8 @@ export function ReaderDrawer({
         <div className="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3.5 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className="rounded-sm px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em]"
-              style={{ color: meta.color, backgroundColor: meta.bg }}
+              className="rounded-sm px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.05em]"
+              style={badgeStyle}
             >
               {story.sourceName}
             </span>
